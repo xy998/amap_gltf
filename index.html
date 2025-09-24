@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta
+      name="viewport"
+      content="initial-scale=1.0, user-scalable=no, width=device-width"
+    />
+    <title>amap</title>
+    <link
+      href="https://unpkg.com/tailwindcss@^2/dist/tailwind.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      html,
+      body,
+      #container {
+        width: 100%;
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji",
+          "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        line-height: 1.5;
+        font-weight: 300;
+        color: #111213;
+      }
+
+      .btn-wrapper {
+        position: absolute;
+        width: 200px;
+        right: 20px;
+        top: 20px;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div
+      class="btn-wrapper rounded-md z-50 flex flex-col items-center p-4 gap-2 justify-center"
+    >
+      <button
+        id="directionBtn"
+        class="w-full bg-green-400 text-white h-8 rounded-md"
+      >
+        移动
+      </button>
+    </div>
+    <div id="container"></div>
+    <script src="//webapi.amap.com/maps?v=2.0&key=你申请的KEY&plugin=AMap.MoveAnimation"></script>
+    <script type="module">
+      import * as THREE from "./three.js/build/three.module.js";
+      import { GLTFLoader } from "./three.js/examples/jsm/loaders/GLTFLoader.js";
+
+      const pathDataA = [
+        { lng: 120.179231, lat: 30.29375, speed: 90 },
+        { lng: 120.180659, lat: 30.293674, speed: 95 },
+        { lng: 120.181725, lat: 30.293591, speed: 100 },
+        { lng: 120.182642, lat: 30.293537, speed: 110 },
+        { lng: 120.182862, lat: 30.29391, speed: 120 },
+        { lng: 120.18258, lat: 30.293948, speed: 115 },
+        { lng: 120.18236, lat: 30.294032, speed: 125 },
+        { lng: 120.18236, lat: 30.294268, speed: 130 },
+        { lng: 120.182377, lat: 30.294527, speed: 120 },
+        { lng: 120.182571, lat: 30.294725, speed: 110 },
+        { lng: 120.182765, lat: 30.294648, speed: 105 },
+        { lng: 120.182774, lat: 30.294405, speed: 100 },
+        { lng: 120.182774, lat: 30.294169, speed: 95 },
+        { lng: 120.182695, lat: 30.294024, speed: 90 },
+        { lng: 120.182889, lat: 30.293994, speed: 85 },
+        { lng: 120.183373, lat: 30.294527, speed: 100 },
+        { lng: 120.183929, lat: 30.295113, speed: 110 },
+        { lng: 120.184264, lat: 30.295592, speed: 115 },
+        { lng: 120.184607, lat: 30.296399, speed: 120 },
+        { lng: 120.184748, lat: 30.297008, speed: 125 },
+        { lng: 120.184916, lat: 30.297373, speed: 130 },
+        { lng: 120.184475, lat: 30.297411, speed: 120 },
+        { lng: 120.184008, lat: 30.297441, speed: 115 },
+        { lng: 120.183841, lat: 30.297152, speed: 110 },
+        { lng: 120.183744, lat: 30.296878, speed: 105 },
+        { lng: 120.183682, lat: 30.296673, speed: 100 },
+        { lng: 120.183391, lat: 30.29652, speed: 95 },
+        { lng: 120.183127, lat: 30.296391, speed: 90 },
+        { lng: 120.182906, lat: 30.296422, speed: 85 },
+      ];
+
+      const gltfStep = 600;
+
+      const mapStep = 1000;
+
+      const pathLngLat = pathDataA.map((i) => [i.lng, i.lat]);
+
+      const map = new AMap.Map("container", {
+        center: pathLngLat[0],
+        zooms: [2, 20],
+        zoom: 18,
+        viewMode: "3D",
+        pitch: 0,
+        layers: [new AMap.TileLayer.Satellite()],
+      });
+      // let arr = [];
+      // map.on("click", (e) => {
+      //   arr.push([e.lnglat.lng, e.lnglat.lat]);
+      //   console.log(arr);
+      // });
+
+      const polyline = new AMap.Polyline({
+        map: map,
+        path: pathLngLat,
+        showDir: false,
+        strokeWeight: 1,
+      });
+
+      const marker = new AMap.Marker({
+        map: map,
+        position: pathLngLat[0],
+        icon: "https://a.amap.com/jsapi_demos/static/demo-center-v2/car.png",
+        size: new AMap.Size(1, 1),
+      });
+
+      marker.on("moving", function (e) {
+        map.setCenter(e.target.getPosition(), true);
+      });
+
+      const polylineGroup = drawGradientTrack(
+        pathDataA,
+        { low: "#00B38A", normal: "#FF9F18", high: "#FF3B30" },
+        100,
+        120
+      );
+
+      const mapOverLayer = new AMap.OverlayGroup();
+      map.add(polylineGroup);
+
+      let camera,
+        renderer,
+        scene,
+        mixer,
+        meshes = [],
+        models = { start: {}, end: {} };
+      const customCoords = map.customCoords;
+
+      let pathData = customCoords.lngLatsToCoords(pathLngLat);
+      let pathIndex = 0;
+
+      const clock = new THREE.Clock();
+
+      function renderFrame() {
+        const delta = clock.getDelta();
+        if (mixer) mixer.update(delta);
+
+        map.render();
+        requestAnimationFrame(renderFrame);
+      }
+
+      let gllayer = new AMap.GLCustomLayer({
+        zIndex: 999,
+        init: (gl) => {
+          camera = new THREE.PerspectiveCamera(
+            60,
+            window.innerWidth / window.innerHeight,
+            100,
+            1 << 30
+          );
+          renderer = new THREE.WebGLRenderer({ context: gl });
+          renderer.autoClear = false;
+          scene = new THREE.Scene();
+
+          const ambient = new THREE.AmbientLight(0xffffff, 0.9);
+          const directional = new THREE.DirectionalLight(0xffffff, 1);
+          directional.position.set(1000, -100, 900);
+          scene.add(ambient, directional);
+
+          const loader = new GLTFLoader();
+          loader.load("/models/snoopy_vr/scene.gltf", (gltf) => {
+            gltf.scene.position.set(pathData[0][0], pathData[0][1], 0);
+            gltf.scene.scale.set(50, 50, 50);
+            gltf.scene.rotation.x = 0.5 * Math.PI;
+            scene.add(gltf.scene);
+            models.start = gltf.scene;
+
+            if (gltf.animations && gltf.animations.length > 0) {
+              mixer = new THREE.AnimationMixer(gltf.scene);
+              gltf.animations.forEach((clip) => {
+                const action = mixer.clipAction(clip);
+                action.play();
+                action.setLoop(THREE.LoopRepeat, Infinity);
+                action.timeScale = 2;
+              });
+            }
+          });
+        },
+        render: () => {
+          renderer.resetState();
+          customCoords.setCenter(pathLngLat[0]);
+          const { near, far, fov, up, lookAt, position } =
+            customCoords.getCameraParams();
+          camera.near = near;
+          camera.far = far;
+          camera.fov = fov;
+          camera.position.set(...position);
+          camera.up.set(...up);
+          camera.lookAt(...lookAt);
+          camera.updateProjectionMatrix();
+          renderer.render(scene, camera);
+          renderer.resetState();
+        },
+      });
+      map.add(gllayer);
+
+      function calculateAngle(start, end) {
+        const dx = end[0] - start[0];
+        const dy = end[1] - start[1];
+        const angle = Math.atan2(dy, dx);
+
+        map.setRotation(-135 + angle + Math.PI / 2, false, mapStep);
+
+        return angle + Math.PI / 2;
+      }
+
+      function moveAlongPath() {
+        if (!models.start) return;
+        if (pathIndex >= pathData.length - 1) {
+          map.setPitch(0, false, mapStep);
+          return;
+        }
+
+        const start = pathData[pathIndex];
+        const end = pathData[pathIndex + 1];
+
+        models.start.position.set(start[0], start[1], 0);
+
+        models.start.rotation.y = calculateAngle(start, end);
+
+        const duration = gltfStep;
+        const startTime = performance.now();
+
+        function animateStep(time) {
+          const t = Math.min((time - startTime) / duration, 1);
+          const x = start[0] + (end[0] - start[0]) * t;
+          const y = start[1] + (end[1] - start[1]) * t;
+          models.start.position.set(x, y, 0);
+          map.render();
+
+          if (t < 1) {
+            requestAnimationFrame(animateStep);
+          } else {
+            pathIndex++;
+            moveAlongPath();
+          }
+        }
+        requestAnimationFrame(animateStep);
+      }
+
+      const btn = document.getElementById("directionBtn");
+      // 开始移动
+      btn.addEventListener("click", () => {
+        renderFrame();
+        moveAlongPath();
+
+        map.setPitch(50, false, mapStep);
+
+        marker.moveAlong(pathLngLat, {
+          duration: gltfStep,
+          autoRotation: true,
+        });
+      });
+
+      function hexToRgb(hex) {
+        const res = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+        return res
+          ? [parseInt(res[1], 16), parseInt(res[2], 16), parseInt(res[3], 16)]
+          : null;
+      }
+
+      function rgbToHex(r, g, b) {
+        return (
+          "#" +
+          [r, g, b]
+            .map((x) => {
+              const h = x.toString(16);
+              return h.length === 1 ? "0" + h : h;
+            })
+            .join("")
+        );
+      }
+
+      function interpolateColor(c1, c2, t) {
+        const rgb1 = hexToRgb(c1);
+        const rgb2 = hexToRgb(c2);
+        const r = Math.round(rgb1[0] + (rgb2[0] - rgb1[0]) * t);
+        const g = Math.round(rgb1[1] + (rgb2[1] - rgb1[1]) * t);
+        const b = Math.round(rgb1[2] + (rgb2[2] - rgb1[2]) * t);
+        return rgbToHex(r, g, b);
+      }
+
+      function getSpeedColor(speed, colorMap, normalLimit, highLimit) {
+        if (speed < normalLimit) return colorMap.low;
+        if (speed < highLimit) return colorMap.normal;
+        return colorMap.high;
+      }
+
+      function drawGradientTrack(arr, colorMap, normalLimit, highLimit) {
+        if (!arr || arr.length < 2) return [];
+
+        const polylines = [];
+        let currentPath = [];
+        let currentColor = null;
+
+        for (let i = 0; i < arr.length - 1; i++) {
+          const p1 = [arr[i].lng, arr[i].lat];
+          const p2 = [arr[i + 1].lng, arr[i + 1].lat];
+          const c1 = getSpeedColor(
+            arr[i].speed,
+            colorMap,
+            normalLimit,
+            highLimit
+          );
+          const c2 = getSpeedColor(
+            arr[i + 1].speed,
+            colorMap,
+            normalLimit,
+            highLimit
+          );
+
+          const dist = AMap.GeometryUtil.distance(p1, p2);
+          const steps = Math.max(2, Math.floor(dist / 30));
+
+          for (let s = 0; s < steps; s++) {
+            const t1 = s / steps;
+            const t2 = (s + 1) / steps;
+
+            const lng1 = p1[0] + (p2[0] - p1[0]) * t1;
+            const lat1 = p1[1] + (p2[1] - p1[1]) * t1;
+            const lng2 = p1[0] + (p2[0] - p1[0]) * t2;
+            const lat2 = p1[1] + (p2[1] - p1[1]) * t2;
+
+            const color = interpolateColor(c1, c2, t1);
+
+            if (currentColor && color !== currentColor) {
+              polylines.push(
+                new AMap.Polyline({
+                  path: currentPath,
+                  strokeColor: currentColor,
+                  strokeWeight: 8,
+                  lineCap: "round",
+                  lineJoin: "round",
+                  isOutline: false,
+                  map,
+                })
+              );
+              currentPath = [];
+            }
+
+            if (currentPath.length === 0) {
+              currentPath.push([lng1, lat1]);
+            }
+            currentPath.push([lng2, lat2]);
+            currentColor = color;
+          }
+        }
+
+        if (currentPath.length > 1) {
+          polylines.push(
+            new AMap.Polyline({
+              path: currentPath,
+              strokeColor: currentColor,
+              strokeWeight: 8,
+              lineCap: "round",
+              lineJoin: "round",
+              isOutline: false,
+              map,
+            })
+          );
+        }
+        return polylines;
+      }
+    </script>
+  </body>
+</html>
